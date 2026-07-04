@@ -1,0 +1,165 @@
+*shopware.txt*  Work with Shopware 6 projects from Neovim
+
+Author: Elijus Asakenas
+License: MIT
+
+==============================================================================
+CONTENTS                                                     *vim-shopware*
+
+  1. Introduction ................ |shopware-introduction|
+  2. Requirements ................ |shopware-requirements|
+  3. Setup ....................... |shopware-setup|
+  4. Commands .................... |shopware-commands|
+  5. Admin API credentials ....... |shopware-api-credentials|
+  6. Health ...................... |shopware-health|
+
+==============================================================================
+1. INTRODUCTION                                       *shopware-introduction*
+
+vim-shopware makes Shopware 6.6+ projects first-class citizens in Neovim:
+
+- Shopware-aware template navigation: resolve `@Storefront/...` references,
+  follow `sw_extends` chains, list every bundle overriding a template.
+- Run `bin/console` commands in a terminal split with command-name
+  completion.
+- Query the Admin API of a running shop and inspect JSON responses in a
+  scratch buffer (OAuth handled for you).
+
+The project root is detected automatically by walking upwards from the
+current file until a directory containing `bin/console` and a Shopware
+dependency (vendor/shopware or composer.json) is found.
+
+==============================================================================
+2. REQUIREMENTS                                       *shopware-requirements*
+
+- Neovim 0.10+
+- `curl` in $PATH (Admin API client)
+- `php` in $PATH (console runner; local setups such as symfony/ddev/valet)
+
+==============================================================================
+3. SETUP                                                     *shopware-setup*
+
+Setup is optional; all commands work with the defaults. >lua
+
+  require("shopware").setup({
+    console = {
+      cmd = { "php", "bin/console" },  -- executed from the project root
+      split = "botright 15split",
+    },
+    api = {
+      url = nil,           -- e.g. "http://localhost:8000"
+      client_id = nil,
+      client_secret = nil,
+    },
+    keymaps = false,       -- true: map gf in twig buffers to ShopwareGoto
+  })
+<
+==============================================================================
+4. COMMANDS                                               *shopware-commands*
+
+                                                                   *:Shopware*
+:Shopware {args}        Run `bin/console {args}` in a terminal split.
+                        Completes console command names (fetched once per
+                        project via `bin/console list --format=json`).
+                        Without arguments runs `list`.
+
+                                                               *:ShopwareRoot*
+:ShopwareRoot           Show the detected Shopware project root.
+
+                                                             *:ShopwareParent*
+:ShopwareParent         Follow the first `{% sw_extends %}` (or `extends`)
+                        tag of the current buffer to the parent template.
+
+                                                               *:ShopwareGoto*
+:ShopwareGoto           Resolve the `@Bundle/...` reference on the current
+                        line (the one under the cursor if there are several)
+                        and open the file. Works for `sw_extends`,
+                        `sw_include` and plain strings.
+
+                                                          *:ShopwareOverrides*
+:ShopwareOverrides      List every bundle that provides the current template
+                        path (core + plugins + apps) and jump to one.
+
+                                                            *:ShopwarePlugins*
+:ShopwarePlugins        Pick a plugin/app from `custom/` and open its main
+                        plugin class (falls back to the directory).
+
+                                                             *:ShopwareExtend*
+:ShopwareExtend         Create (or open) an override of the current template
+                        in one of your plugins under `custom/`. When the
+                        cursor is inside a `{% block %}`, the override is
+                        created with `{% sw_extends %}` and a stub for
+                        exactly that block including `{{ parent() }}`. If
+                        the override already exists, the block is appended
+                        (or jumped to when already present). The buffer is
+                        left unsaved so you can review it. With several
+                        plugins you are asked which one to extend into.
+
+                                                            *:ShopwareService*
+:ShopwareService        In a `services.xml` buffer: jump to the PHP class of
+                        the service definition at/above the cursor (resolves
+                        `class="..."` attributes and FQCN `id="..."`,
+                        including `<argument id="..."/>` references) via the
+                        project's PSR-4 maps. In a PHP buffer: jump to the
+                        place(s) where the current class is referenced in
+                        the config XML files of your plugins.
+
+                                                              *:ShopwareClass*
+:ShopwareClass          Open the fully qualified class name under the cursor
+                        (works in any filetype; resolves through composer
+                        PSR-4 maps of the project, custom plugins and
+                        vendor/composer/autoload_psr4.php).
+
+                                                            *:ShopwareSnippet*
+:ShopwareSnippet        Jump to the definition of the snippet key on the
+                        current line, e.g. `"myPlugin.badge.label"|trans`.
+                        Searches storefront and administration snippet JSON
+                        files of every bundle. If the key exists in multiple
+                        locale files you get a picker. If the key does not
+                        exist anywhere, offers to create it (empty value) in
+                        every locale file of one of your plugins.
+
+                                                                *:ShopwareApi*
+:ShopwareApi [METHOD] {path} [body]
+                        Perform an Admin API request against the configured
+                        shop and show the pretty-printed JSON response in a
+                        scratch buffer. METHOD defaults to GET. The `/api`
+                        prefix is added automatically. Examples: >
+
+                          :ShopwareApi /product?limit=5
+                          :ShopwareApi GET /_info/version
+                          :ShopwareApi POST /search/product {"limit":3,"term":"shirt"}
+<
+                                                            *:ShopwareRefresh*
+:ShopwareRefresh        Clear all per-project caches (bundle map, console
+                        command list, OAuth tokens, detected roots). Use
+                        after installing plugins or changing credentials.
+
+==============================================================================
+5. ADMIN API CREDENTIALS                           *shopware-api-credentials*
+
+Create an Integration in the Shopware administration
+(Settings > System > Integrations) to obtain a client id and secret.
+
+Credentials are resolved in this order (later wins):
+
+1. `require("shopware").setup({ api = { ... } })`
+2. Environment variables `$SHOPWARE_API_URL`, `$SHOPWARE_API_CLIENT_ID`,
+   `$SHOPWARE_API_CLIENT_SECRET`
+3. A `.vimshopware.json` file in the project root: >
+
+     {
+       "url": "http://localhost:8000",
+       "client_id": "...",
+       "client_secret": "..."
+     }
+<
+Add `.vimshopware.json` to your global gitignore — never commit secrets.
+
+==============================================================================
+6. HEALTH                                                   *shopware-health*
+
+Run `:checkhealth shopware` to verify the Neovim version, external tools,
+project root detection, console availability and API credentials.
+
+vim:tw=78:ts=8:noet:ft=help:norl:
