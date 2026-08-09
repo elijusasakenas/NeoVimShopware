@@ -74,6 +74,8 @@ local function extend_into(target, bundle, rel, block)
   end
 
   vim.fn.mkdir(vim.fn.fnamemodify(target_file, ":h"), "p")
+  -- A brand-new views/ directory changes the bundle map (see navigate.add).
+  nav.reset_cache()
   vim.cmd.edit(vim.fn.fnameescape(target_file))
   local lines = { ("{%% sw_extends '@%s/%s' %%}"):format(bundle.name, rel) }
   if block then

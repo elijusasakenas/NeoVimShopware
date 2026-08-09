@@ -27,8 +27,11 @@ local function collect_bundles(project)
   local bundles = {}
   local seen = {}
 
-  local function add(name, views, dir)
-    if name and vim.fn.isdirectory(views) == 1 and not seen[views] then
+  -- `always` registers a bundle whose views directory does not exist yet, so
+  -- that your own plugins resolve as @Bundle references from the moment
+  -- :ShopwareExtend creates the first template in them.
+  local function add(name, views, dir, always)
+    if name and not seen[views] and (always or vim.fn.isdirectory(views) == 1) then
       seen[views] = true
       bundles[#bundles + 1] = { name = name, views = views, dir = dir }
     end
@@ -44,7 +47,7 @@ local function collect_bundles(project)
   for _, base in ipairs({ "/custom/plugins", "/custom/static-plugins" }) do
     for _, dir in ipairs(vim.fn.glob(project .. base .. "/*", true, true)) do
       if vim.fn.isdirectory(dir) == 1 then
-        add(plugin_name(dir), dir .. "/src/Resources/views", dir)
+        add(plugin_name(dir), dir .. "/src/Resources/views", dir, true)
       end
     end
   end
@@ -52,7 +55,7 @@ local function collect_bundles(project)
   -- Apps (no src/ level).
   for _, dir in ipairs(vim.fn.glob(project .. "/custom/apps/*", true, true)) do
     if vim.fn.isdirectory(dir) == 1 then
-      add(vim.fn.fnamemodify(dir, ":t"), dir .. "/Resources/views", dir)
+      add(vim.fn.fnamemodify(dir, ":t"), dir .. "/Resources/views", dir, true)
     end
   end
 
