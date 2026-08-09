@@ -104,6 +104,29 @@ Integrations). Credentials are resolved in this order (later wins):
 
 > ⚠️ Add `.vimshopware.json` to your (global) gitignore — never commit secrets.
 
+## PHP LSP root
+
+A plugin under `custom/plugins/<Name>` has its own `composer.json`, so PHP
+language servers pick *that* directory as the project root and never see
+`<shop>/vendor` — every Shopware and Symfony class then reports as
+"Class not found". `shopware.root.lsp_root()` returns the shop root instead
+(falling back to the usual markers outside Shopware projects):
+
+```lua
+{
+  "neovim/nvim-lspconfig",
+  opts = {
+    servers = {
+      phpactor = {   -- or intelephense
+        root_dir = function(bufnr, on_dir)
+          on_dir(require("shopware.root").lsp_root(bufnr))
+        end,
+      },
+    },
+  },
+}
+```
+
 ## Health check
 
 ```vim

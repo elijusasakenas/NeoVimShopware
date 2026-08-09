@@ -31,10 +31,12 @@ local function is_shopware_root(dir)
   return false
 end
 
---- Find the Shopware project root for the current buffer (or cwd).
+--- Find the Shopware project root for a buffer (defaults to the current one,
+--- falling back to the cwd for unnamed buffers).
+---@param bufnr? integer
 ---@return string|nil absolute path of the project root
-function M.find()
-  local start = vim.api.nvim_buf_get_name(0)
+function M.find(bufnr)
+  local start = vim.api.nvim_buf_get_name(bufnr or 0)
   if start == "" then
     start = vim.uv.cwd()
   else
@@ -67,6 +69,24 @@ function M.require()
     )
   end
   return dir
+end
+
+--- Project root to hand an LSP server for a buffer.
+--- A Shopware plugin under custom/plugins/<Name> has its own composer.json, so
+--- servers that pick the nearest composer.json root themselves at the plugin
+--- directory and then cannot see <shop>/vendor — every Shopware and Symfony
+--- class resolves as "not found". Prefer the shop root, and fall back to the
+--- usual markers so this stays usable in non-Shopware projects.
+---@param bufnr? integer defaults to the current buffer
+---@return string
+function M.lsp_root(bufnr)
+  local path = vim.api.nvim_buf_get_name(bufnr or 0)
+  if path == "" then
+    return assert(vim.uv.cwd())
+  end
+  return M.find(bufnr)
+    or vim.fs.root(path, { "composer.json", ".git" })
+    or vim.fs.dirname(path)
 end
 
 function M.reset_cache()

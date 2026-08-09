@@ -11,7 +11,8 @@ CONTENTS                                                     *vim-shopware*
   3. Setup ....................... |shopware-setup|
   4. Commands .................... |shopware-commands|
   5. Admin API credentials ....... |shopware-api-credentials|
-  6. Health ...................... |shopware-health|
+  6. PHP LSP root ................ |shopware-lsp-root|
+  7. Health ...................... |shopware-health|
 
 ==============================================================================
 1. INTRODUCTION                                       *shopware-introduction*
@@ -157,7 +158,33 @@ Credentials are resolved in this order (later wins):
 Add `.vimshopware.json` to your global gitignore — never commit secrets.
 
 ==============================================================================
-6. HEALTH                                                   *shopware-health*
+6. PHP LSP ROOT                                           *shopware-lsp-root*
+
+                                                        *shopware.root.lsp_root*
+A Shopware plugin under `custom/plugins/<Name>` carries its own
+composer.json, so PHP language servers resolve their project root to the
+plugin directory and never index `<shop>/vendor`. Every Shopware and
+Symfony class then reports as "Class not found".
+
+`require("shopware.root").lsp_root(bufnr)` returns the detected shop root
+instead, falling back to composer.json/.git and finally the file's own
+directory, so it is safe for PHP buffers outside Shopware projects. >lua
+
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        phpactor = {   -- or intelephense
+          root_dir = function(bufnr, on_dir)
+            on_dir(require("shopware.root").lsp_root(bufnr))
+          end,
+        },
+      },
+    },
+  }
+<
+==============================================================================
+7. HEALTH                                                   *shopware-health*
 
 Run `:checkhealth shopware` to verify the Neovim version, external tools,
 project root detection, console availability and API credentials.
