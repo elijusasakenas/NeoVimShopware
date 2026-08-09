@@ -80,6 +80,9 @@ local function key_line(lines, segments)
 end
 
 local function jump(hit)
+  if not hit then -- picker cancelled
+    return
+  end
   vim.cmd.edit(vim.fn.fnameescape(hit.file))
   if hit.lnum then
     vim.api.nvim_win_set_cursor(0, { hit.lnum, 0 })
